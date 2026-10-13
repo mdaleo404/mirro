@@ -63,7 +63,7 @@ poetry.lock                locked dependency graph
 README.md                  user-facing documentation
 LICENCE                    GPL-3.0-or-later licence text
 .pre-commit-config.yaml    Bandit, Black, and generic pre-commit hooks
-.gitea/workflows/          lint, dependency audit, SBOM, and Grype workflows
+.gitea/workflows/          lint and dependency-audit workflows
 dist/                      built release artifacts, not source
 mirro.png                  README logo
 ```
@@ -388,19 +388,6 @@ Gitea pull request workflow:
   -> install Poetry and poetry-plugin-export
   -> export Poetry dependencies
   -> pip-audit dependency audit
-```
-
-Scheduled/manual security workflow:
-
-```text
-.gitea/workflows/security-scan.yml
-  -> install Cosign
-  -> verify and install Syft
-  -> verify and install Grype
-  -> generate SBOM
-  -> scan for vulnerabilities
-  -> notify Node-RED on fixable Medium/High/Critical vulnerabilities
-  -> fail workflow on those vulnerabilities
 ```
 
 Pre-commit currently includes Bandit, Black, trailing whitespace, EOF, YAML, and TOML checks.
