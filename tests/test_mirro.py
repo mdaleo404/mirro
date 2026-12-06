@@ -185,6 +185,76 @@ def test_main_rejects_directory(tmp_path, capsys):
     assert f"'{target}' is a directory!" in capsys.readouterr().out
 
 
+def test_main_editor_launch_failure_cleans_up(tmp_path, monkeypatch, capsys):
+    target = tmp_path / "file.txt"
+    target.write_text("hello\n", encoding="utf-8")
+    backup_dir = tmp_path / "backups"
+    temp_path = tmp_path / "mirro-temp.txt"
+
+    class FakeNamedTemporaryFile:
+        def __init__(self, **kwargs):
+            self.name = str(temp_path)
+
+        def __enter__(self):
+            temp_path.write_text("", encoding="utf-8")
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    def missing_editor(cmd):
+        raise FileNotFoundError(
+            2, "No such file or directory", "/missing-editor"
+        )
+
+    monkeypatch.setattr(
+        mirro.tempfile, "NamedTemporaryFile", FakeNamedTemporaryFile
+    )
+    monkeypatch.setattr(subprocess, "call", missing_editor)
+    monkeypatch.setenv("EDITOR", "/missing-editor")
+    monkeypatch.setattr(os, "access", lambda p, m: True)
+
+    with patch(
+        "sys.argv",
+        [
+            "mirro",
+            "--backup-dir",
+            str(backup_dir),
+            str(target),
+        ],
+    ):
+        result = mirro.main()
+
+    assert result == 1
+    assert "Failed to launch editor" in capsys.readouterr().out
+    assert target.read_text(encoding="utf-8") == "hello\n"
+    assert not temp_path.exists()
+    assert not backup_dir.exists()
+
+
+def test_main_empty_editor_errors_before_creating_temp_file(
+    tmp_path, monkeypatch, capsys
+):
+    target = tmp_path / "file.txt"
+    target.write_text("hello\n", encoding="utf-8")
+
+    def unexpected_temp_file(**kwargs):
+        raise AssertionError("temp file must not be created")
+
+    monkeypatch.setattr(
+        mirro.tempfile, "NamedTemporaryFile", unexpected_temp_file
+    )
+    monkeypatch.setenv("EDITOR", "")
+    monkeypatch.setattr(os, "access", lambda p, m: True)
+
+    with patch("sys.argv", ["mirro", str(target)]):
+        result = mirro.main()
+
+    assert result == 1
+    assert "No editor configured" in capsys.readouterr().out
+    assert target.read_text(encoding="utf-8") == "hello\n"
+
+
 # ============================================================
 # main: unchanged file
 # ============================================================

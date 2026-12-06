@@ -487,6 +487,9 @@ def main():
 
     editor = os.environ.get("EDITOR", "nano")
     editor_cmd = editor.split()
+    if not editor_cmd:
+        print("No editor configured; set $EDITOR.")
+        return 1
 
     target = Path(file_arg).expanduser().resolve()
     backup_dir = Path(args.backup_dir).expanduser().resolve()
@@ -518,14 +521,20 @@ def main():
 
     write_file(temp_path, original_content)
 
-    if "nano" in editor_cmd[0]:
-        subprocess.call(editor_cmd + editor_extra + [str(temp_path)])
-    else:
-        subprocess.call(editor_cmd + [str(temp_path)] + editor_extra)
+    try:
+        try:
+            if "nano" in editor_cmd[0]:
+                subprocess.call(editor_cmd + editor_extra + [str(temp_path)])
+            else:
+                subprocess.call(editor_cmd + [str(temp_path)] + editor_extra)
+        except OSError as exc:
+            print(f"Failed to launch editor: {exc}")
+            return 1
 
-    # Read edited
-    edited_content = read_file(temp_path)
-    temp_path.unlink(missing_ok=True)
+        # Read edited
+        edited_content = read_file(temp_path)
+    finally:
+        temp_path.unlink(missing_ok=True)
 
     if edited_content == original_content:
         print("file hasn't changed")
